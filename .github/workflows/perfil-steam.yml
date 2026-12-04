@@ -1,0 +1,55 @@
+name: Perfil estilo Steam
+
+on:
+  schedule:
+    - cron: "17 11 * * *"   # todos los días, 6:17 a. m. hora Colombia
+  workflow_dispatch:        # botón "Run workflow" en la pestaña Actions
+  push:
+    branches: [main, master]
+    paths-ignore:
+      - "assets/**"
+
+permissions:
+  contents: write
+
+jobs:
+  actualizar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependencias
+        run: pip install fonttools
+
+      - name: Descargar fuentes (licencia OFL)
+        run: |
+          mkdir -p scripts/fonts /tmp/fuentes
+          cd /tmp/fuentes
+          npm install --silent --no-save @fontsource/kaushan-script@5.3.0 @fontsource/rajdhani@5.3.0 @fontsource/barlow@5.3.0 @fontsource/jetbrains-mono@5.3.0
+          F=node_modules/@fontsource
+          D=$GITHUB_WORKSPACE/scripts/fonts
+          cp $F/kaushan-script/files/kaushan-script-latin-400-normal.woff $D/KaushanScript.woff
+          cp $F/rajdhani/files/rajdhani-latin-700-normal.woff             $D/Rajdhani-Bold.woff
+          cp $F/rajdhani/files/rajdhani-latin-600-normal.woff             $D/Rajdhani-SemiBold.woff
+          cp $F/barlow/files/barlow-latin-400-normal.woff                 $D/Barlow-Regular.woff
+          cp $F/barlow/files/barlow-latin-600-normal.woff                 $D/Barlow-SemiBold.woff
+          cp $F/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff $D/JetBrainsMono-Medium.woff
+
+      - name: Generar nivel, insignias y actividad
+        env:
+          GH_USER: ${{ github.repository_owner }}
+          # Opcional: crea el secreto PERFIL_TOKEN para contar también contribuciones privadas
+          GITHUB_TOKEN: ${{ secrets.PERFIL_TOKEN || secrets.GITHUB_TOKEN }}
+        run: python scripts/steam_profile.py
+
+      - name: Guardar cambios
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets README.md
+          git diff --cached --quiet || git commit -m "Actualizar perfil estilo Steam"
+          git push
